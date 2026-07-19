@@ -81,3 +81,92 @@ docker compose down
 ```
 
 *Note: If you use the older Docker Compose standalone binary, your command will be docker-compose (with a hyphen) instead of docker compose (with a space).
+
+
+## Kubernetes Deployment
+
+Kubernetes manifests are in the `k8s/` directory using a dedicated `postgres` namespace.
+
+### Prerequisites: Local Kubernetes Cluster
+
+If you don't have a Kubernetes cluster, install MicroK8s (Canonical's lightweight K8s) on Ubuntu:
+
+```bash
+# 1. Install MicroK8s
+sudo snap install microk8s --classic
+
+# 2. Add your user to the microk8s group
+sudo usermod -aG microk8s $USER
+newgrp microk8s
+
+# 3. Wait for it to be ready
+microk8s status --wait-ready
+
+# 4. Enable DNS and storage addons
+microk8s enable dns
+microk8s enable hostpath-storage
+
+# 5. Create a kubectl alias
+sudo snap alias microk8s.kubectl kubectl
+
+# 6. Verify the cluster
+kubectl get nodes
+```
+
+> **Note:** These steps assume Ubuntu 24.04 with Docker already installed. For other distributions or if Docker is not installed, see the [MicroK8s docs](https://microk8s.io/docs).
+
+### Quick Start (Simple PostgreSQL)
+
+```Bash
+kubectl apply -f k8s/namespace.yaml
+kubectl apply -f k8s/postgres-secret.yaml
+kubectl apply -f k8s/postgres-service.yaml
+kubectl apply -f k8s/postgres-statefulset.yaml
+
+# Check progress
+kubectl -n postgres get pods -w
+
+# Connect locally via port-forward
+kubectl port-forward -n postgres statefulset/postgres 5432:5432
+```
+
+### With pgAdmin
+
+```Bash
+# Apply PostgreSQL manifests first, then:
+kubectl apply -f k8s/pgadmin-deployment.yaml
+kubectl apply -f k8s/pgadmin-service.yaml
+
+# Access pgAdmin
+kubectl port-forward -n postgres deployment/pgadmin 8080:80
+```
+
+Open http://localhost:8080 and log in with `admin@example.com` / `admin_password`.
+
+### Connecting pgAdmin to PostgreSQL
+
+When adding a new server in pgAdmin, use:
+
+- **Host:** `postgres-0.postgres` (StatefulSet pod DNS)
+- **Port:** `5432`
+- **Maintenance database:** `my_app_db`
+- **Username:** `my_user`
+- **Password:** `my_super_secret_password`
+
+### Cleanup
+
+```Bash
+kubectl delete namespace postgres
+```
+
+This removes all resources including the PVC and data. To keep volumes:
+
+```Bash
+kubectl delete -f k8s/postgres-statefulset.yaml
+kubectl delete -f k8s/pgadmin-deployment.yaml
+kubectl delete -f k8s/postgres-service.yaml
+kubectl delete -f k8s/pgadmin-service.yaml
+kubectl delete -f k8s/postgres-secret.yaml
+# PVCs persist — delete manually if needed
+kubectl delete -n postgres pvc --all
+```
