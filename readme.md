@@ -126,9 +126,28 @@ kubectl apply -f k8s/postgres-statefulset.yaml
 # Check progress
 kubectl -n postgres get pods -w
 
-# Connect locally via port-forward
+# The postgres service is exposed as NodePort on port 30032.
+# Get your node IP and connect DBeaver to <node-ip>:30032
+kubectl get nodes -o wide
+```
+
+### Alternative: Connect via Port-Forward
+
+If you prefer not to use NodePort, you can forward the PostgreSQL pod port to your local machine:
+
+```Bash
 kubectl port-forward -n postgres statefulset/postgres 5432:5432
 ```
+
+Then connect your local client (e.g., DBeaver) to:
+
+- **Host:** `localhost`
+- **Port:** `5432`
+- **Database:** `mydb`
+- **Username:** `myuser`
+- **Password:** `mypassword`
+
+> **Note:** The `kubectl port-forward` command must remain running for the connection to stay open. This is useful for quick local access without exposing a NodePort on your network.
 
 ### With pgAdmin
 
@@ -149,9 +168,17 @@ When adding a new server in pgAdmin, use:
 
 - **Host:** `postgres-0.postgres` (StatefulSet pod DNS)
 - **Port:** `5432`
-- **Maintenance database:** `my_app_db`
-- **Username:** `my_user`
-- **Password:** `my_super_secret_password`
+- **Maintenance database:** `mydb`
+- **Username:** `myuser`
+- **Password:** `mypassword`
+
+To connect from outside the cluster (e.g., DBeaver on your host machine), use:
+
+- **Host:** `<node-ip>` (from `kubectl get nodes -o wide`)
+- **Port:** `30032`
+- **Database:** `mydb`
+- **Username:** `myuser`
+- **Password:** `mypassword`
 
 ### Cleanup
 
